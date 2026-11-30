@@ -36,12 +36,9 @@ const createEffect = (callback: (this: void) => void): Dispose => {
             return;
         }
 
-        // 実行時点で自身の所有権にある参照を一旦クリアにしてから再度処理を行う
-        disposeChildren(selfOwner);
         // 自分自身をグローバルに共有しcallback内で子が
         // 自身にownerを登録できるようにする
-        const prevOwner = currentOwner.getCurrentOwner();
-        currentOwner.setCurrentOwner(selfOwner);
+        const prevOwner = currentOwner.preview(selfOwner);
 
         // 自身の依存と自身への依存をそれぞれ解消してから処理を始める
         cleanUp(observer);

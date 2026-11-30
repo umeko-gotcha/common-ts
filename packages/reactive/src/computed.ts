@@ -152,9 +152,7 @@ class Computed<T> {
         computedDepth.increment();
 
         // 実行時点で自身の所有権にある参照を一旦クリアにしてから再度処理を行う
-        disposeChildren(this.#owner);
-        const prevOwner = currentOwner.getCurrentOwner();
-        currentOwner.setCurrentOwner(this.#owner);
+        const prevOwner = currentOwner.preview(this.#owner);
 
         // 自分に依存する対象があれば一旦受け取って自身をグローバルに登録する
         cleanUp(this.#observer);

@@ -94,6 +94,21 @@ class RuntimeOwner {
     getCurrentOwner() {
         return this.#currentOwner;
     }
+
+    /**
+     * Ownerをコンテキストに登録する
+     * @param owner 
+     * @returns 自分の実行の代わりに保持しておく実行時点でのコンテキスト
+     */
+    preview(owner: Owner): Owner | null {
+        // 実行時点で自身の所有権にある参照を一旦クリアにしてから再度処理を行う
+        disposeChildren(owner);
+        // 自分自身をグローバルに共有しcallback内で子が
+        // 自身にownerを登録できるようにする
+        const prevOwner = this.#currentOwner;
+        this.#currentOwner = owner;
+        return prevOwner;
+    }
 }
 
 /**
