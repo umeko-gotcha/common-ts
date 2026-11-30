@@ -70,6 +70,21 @@ class RuntimeObserver {
         return true;
     }
 
+    /**
+     * Observcerをコンテキストに登録する
+     * @param observer 
+     * @returns 自分の実行時に代わりに保持しておく実行時点でのコンテキスト
+     */
+    preview(observer: Observer): Observer | null {
+        // 自身の依存と自身への依存をそれぞれ解消してから処理を始める
+        cleanUp(observer);
+        // すでに実行中の関数があれば一度内部に保持する
+        const prevObserver = this.#currentObserver;
+        // グローバルに登録する
+        this.#currentObserver = observer;
+        return prevObserver;
+    }
+
 }
 
 /**

@@ -41,11 +41,9 @@ const createEffect = (callback: (this: void) => void): Dispose => {
         const prevOwner = currentOwner.preview(selfOwner);
 
         // 自身の依存と自身への依存をそれぞれ解消してから処理を始める
-        cleanUp(observer);
         // すでに実行中の関数があれば一度内部に保持する
-        const prevObserver = currentObserver.getCurrentObserver();
         // グローバルに登録する
-        currentObserver.setCurrentObserver(observer);
+        const prevObserver = currentObserver.preview(observer);
         try {
             callback();
         } finally {

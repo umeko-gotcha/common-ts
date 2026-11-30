@@ -155,9 +155,8 @@ class Computed<T> {
         const prevOwner = currentOwner.preview(this.#owner);
 
         // 自分に依存する対象があれば一旦受け取って自身をグローバルに登録する
-        cleanUp(this.#observer);
-        const prevObserver = currentObserver.getCurrentObserver();
-        currentObserver.setCurrentObserver(this.#observer);
+        const prevObserver = currentObserver.preview(this.#observer);
+
         try {
             // 依存はcallbackの中で使用されていたら登録される
             this.#value = this.#callback();
