@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { Signal, createEffect, Computed, ReactiveError, ReactiveAggregateError } from "../src/reactive";
+import { Signal, createEffect, Computed, ReactiveError, ReactiveAggregateError } from "../src/index";
 
 
 
