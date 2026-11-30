@@ -27,14 +27,9 @@ class Signal<T> {
      * createEffect(() => signal.get()); // OK
      */
     get (this: Signal<T>): T {
-        // グローバルにコンテキストが実行中なら保持しておく
-        const observer = currentObserver.getCurrentObserver();
-        if(observer) {
-            this.#subscribers.add(observer);
-            // 依存しているObserverが自身の依存先を知るため
-            // 自分に依存しているObserverをグローバルに共有する
-            observer.deps.add(this.#subscribers);
-        }
+        // 依存しているObserverが自身の依存先を知るため
+        // 自分に依存しているObserverをグローバルに共有する
+        currentObserver.injectAndForward(this.#subscribers);
         return this.#value;
     }
 

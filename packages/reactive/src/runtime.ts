@@ -53,6 +53,23 @@ class RuntimeObserver {
         return this.#currentObserver;
     }
 
+    /**
+     * 実行時点ですでにコンテキストの実行中なら、そのコンテキストに依存関係の登録を行う
+     * @param subscribers 依存性を保持しているSet
+     * @returns 実行時点でコンテキストが動いているならtrue
+     */
+    injectAndForward(subscribers: Set<Observer>): boolean {
+        if(!this.#currentObserver) {
+            return false;
+        }
+
+        subscribers.add(this.#currentObserver);
+        // 依存しているObserverが自身の依存先を知るため
+        // 自分に依存しているObserverをグローバルに共有する
+        this.#currentObserver.deps.add(subscribers);
+        return true;
+    }
+
 }
 
 /**

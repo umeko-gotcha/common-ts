@@ -131,11 +131,7 @@ class Computed<T> {
 
         // 自分に依存しているものがあれば自身への依存として保持する
         // その依存を下位に渡しcleanUp時に削除できるようにする
-        const observer = currentObserver.getCurrentObserver();
-        if(observer) {
-            this.#subscribers.add(observer);
-            observer.deps.add(this.#subscribers);
-        }
+        currentObserver.injectAndForward(this.#subscribers);
 
 
         // #NOTE: 下位依存の保持と下位への通達が完了してから
