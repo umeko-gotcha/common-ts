@@ -586,7 +586,7 @@ describe("Computedの実装テスト", () => {
 
             expect(() => computed.get()).toThrow(ReactiveError);
             // カウンタが戻っていれば、外でのsetは成功する（依存関係の整理は動いているため）
-            expect(() => signal.set(5)).not.toThrow(ReactiveError);
+            expect(() => signal.set(5)).not.toThrow();
         });
 
         it("Computedの計算処理内でcreateEffectを実行するとエラーになる", () => {
@@ -604,7 +604,7 @@ describe("Computedの実装テスト", () => {
             // Effectが作られていない（初回実行もされていない）
             expect(effectFn).not.toHaveBeenCalled();
             // カウンタが戻っていれば、外でのsetは成功する
-            expect(() => signal.set(5)).not.toThrow(ReactiveError);
+            expect(() => signal.set(5)).not.toThrow();
             // set後も呼ばれていない（購読もされていない）
             expect(effectFn).not.toHaveBeenCalled();
         });
@@ -635,7 +635,7 @@ describe("Computedの実装テスト", () => {
             
             // disposeを2回実行しても問題なく処理が行われる（べき等かどうか）
             computed.dispose();
-            expect(() => computed.dispose()).not.toThrow(ReactiveError);
+            expect(() => computed.dispose()).not.toThrow();
         });
 
         it("一度計算されたComputedをdispose後に行うgetは再計算をしない", () => {
