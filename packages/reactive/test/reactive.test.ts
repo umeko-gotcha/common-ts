@@ -531,6 +531,52 @@ describe("disposeによるネストしたEffectの依存性解消", () => {
         b.set("b+");
         expect(log).toEqual(["b", "b+"]);
     });
+
+    it("Effectの生成時に例外が発生した場合参照値が残らない", () => {
+
+        // 上位と下位の間にmockを配置する
+        const signal = new Signal("a");
+        const mock = vi.fn(() => {
+            signal.get();
+            throw new Error();
+        });
+
+        // 渡した関数は間違いなく例外を投げているが参照が切れていることを確認する
+        expect(() => createEffect(mock)).toThrow();
+        mock.mockClear();
+        signal.set("b");
+        // signalを設定しても呼ばれないことを確認する
+        expect(mock).not.toHaveBeenCalled();
+    });
+
+
+    it("親の再実行で作られた子が最初の実行で例外を投げた場合、子の依存は残らない", () => {
+        const a = new Signal("ok");
+        const b = new Signal(0);
+        // a が "ng" のときに作られた子は、最初の実行で例外を投げる
+        const child = vi.fn(() => {
+            b.get();
+            if (a.get() === "ng") {
+                throw new Error("child");
+            }
+        });
+        createEffect(() => {
+            a.get();
+            createEffect(child);
+        });
+
+        // 親が再実行 → 新しい子が最初の実行で例外 → 親の例外として集められる
+        expect(() => a.set("ng")).toThrow(ReactiveAggregateError);
+
+        // 失敗した子が b に依存したまま残っていれば、ここで呼ばれる
+        child.mockClear();
+        try {
+            b.set(1);
+        } catch {
+            // 子が残っていた場合の例外は、ここでは見ない
+        }
+        expect(child).not.toHaveBeenCalled();
+    });
 });
 
 
@@ -799,52 +845,6 @@ describe("Computedの実装テスト", () => {
             signal.set(3);
             // だからこの3は計算結果に反映されないはず
             expect(created[0].get()).toBe(1);
-        });
-
-        it("Effectの生成時に例外が発生した場合参照値が残らない", () => {
-
-            // 上位と下位の間にmockを配置する
-            const signal = new Signal("a");
-            const mock = vi.fn(() => {
-                signal.get();
-                throw new Error();
-            });
-
-            // 渡した関数は間違いなく例外を投げているが参照が切れていることを確認する
-            expect(() => createEffect(mock)).toThrow();
-            mock.mockClear();
-            signal.set("b");
-            // signalを設定しても呼ばれないことを確認する
-            expect(mock).not.toHaveBeenCalled();
-        });
-
-
-        it("親の再実行で作られた子が最初の実行で例外を投げた場合、子の依存は残らない", () => {
-            const a = new Signal("ok");
-            const b = new Signal(0);
-            // a が "ng" のときに作られた子は、最初の実行で例外を投げる
-            const child = vi.fn(() => {
-                b.get();
-                if (a.get() === "ng") {
-                    throw new Error("child");
-                }
-            });
-            createEffect(() => {
-                a.get();
-                createEffect(child);
-            });
-
-            // 親が再実行 → 新しい子が最初の実行で例外 → 親の例外として集められる
-            expect(() => a.set("ng")).toThrow(ReactiveAggregateError);
-
-            // 失敗した子が b に依存したまま残っていれば、ここで呼ばれる
-            child.mockClear();
-            try {
-                b.set(1);
-            } catch {
-                // 子が残っていた場合の例外は、ここでは見ない
-            }
-            expect(child).not.toHaveBeenCalled();
         });
     });
 
