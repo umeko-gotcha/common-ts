@@ -45,18 +45,19 @@ describe("Effectの基本動作テスト", () => {
         expect(log).toEqual(["a", "b"]);
     });
 
+
+    // #NOTE: Effectが例外を投げた際に依存から切り離されるように仕様変更した関係で
+    // 直接例外を投げる処理がSignalに依存できなくなったため、内部でif文を設ける
     it("Signalの更新処理でSignalに依存するノードが例外を投げたら受け取れる", () => {
         
         const name = new Signal("a");
-        // nameの更新前に依存先として登録しておく
-        try {
-            createEffect(() => { 
-                name.get();
-                throw new Error();
-            })
-        } catch {
-            // 何もしない
-        }
+        // nameの更新前に依存先として登録しておく        
+        createEffect(() => { 
+            if(name.get() === "a") {
+                return;
+            };
+            throw new Error();
+        })
 
         expect(() => name.set("b")).toThrow(ReactiveAggregateError);
     })
@@ -66,22 +67,18 @@ describe("Effectの基本動作テスト", () => {
         
         // 複数依存している場合に例外が返ってくるかどうか確認する
         const name = new Signal("a");
-        try {
-            createEffect(() => {
-                name.get();
-                throw new Error("1");
-            });
-        } catch {
-            // 特に何もしない
-        }
-        try {
-            createEffect(() => {
-                name.get();
-                throw new Error("2");
-            });
-        } catch {
-            // 特に何もしない
-        }
+        createEffect(() => {
+            if(name.get() === "a") {
+                return;
+            };
+            throw new Error("1");
+        });
+        createEffect(() => {
+            if(name.get() === "a") {
+                return;
+            };
+            throw new Error("2");
+        });
         let caught: unknown;
         try {
             name.set("b");
@@ -803,8 +800,52 @@ describe("Computedの実装テスト", () => {
             // だからこの3は計算結果に反映されないはず
             expect(created[0].get()).toBe(1);
         });
-        
-        it.todo("dispose後にcallbackが例外を投げると値の計算がされず実行するたびに例外を投げる");
+
+        it("Effectの生成時に例外が発生した場合参照値が残らない", () => {
+
+            // 上位と下位の間にmockを配置する
+            const signal = new Signal("a");
+            const mock = vi.fn(() => {
+                signal.get();
+                throw new Error();
+            });
+
+            // 渡した関数は間違いなく例外を投げているが参照が切れていることを確認する
+            expect(() => createEffect(mock)).toThrow();
+            mock.mockClear();
+            signal.set("b");
+            // signalを設定しても呼ばれないことを確認する
+            expect(mock).not.toHaveBeenCalled();
+        });
+
+
+        it("親の再実行で作られた子が最初の実行で例外を投げた場合、子の依存は残らない", () => {
+            const a = new Signal("ok");
+            const b = new Signal(0);
+            // a が "ng" のときに作られた子は、最初の実行で例外を投げる
+            const child = vi.fn(() => {
+                b.get();
+                if (a.get() === "ng") {
+                    throw new Error("child");
+                }
+            });
+            createEffect(() => {
+                a.get();
+                createEffect(child);
+            });
+
+            // 親が再実行 → 新しい子が最初の実行で例外 → 親の例外として集められる
+            expect(() => a.set("ng")).toThrow(ReactiveAggregateError);
+
+            // 失敗した子が b に依存したまま残っていれば、ここで呼ばれる
+            child.mockClear();
+            try {
+                b.set(1);
+            } catch {
+                // 子が残っていた場合の例外は、ここでは見ない
+            }
+            expect(child).not.toHaveBeenCalled();
+        });
     });
 
 
