@@ -10,6 +10,7 @@ import { schedule } from "./scheduler.js";
  * 呼び出しているSignalの変更によって自動追従するためのEffectを作成する
  * @param callback signal<T>.get()を内部で実行している関数
  * @return 作成したEffectを削除するための関数
+ * @throws Computed中にcreateEffectを実行、もしくはcallbackが例外を投げた場合
  * @example
  *  // signalを生成する
  *  const signal = new Signal<string>("hello");
@@ -105,7 +106,14 @@ const createEffect = (callback: (this: void) => void): Dispose => {
     parentOwner?.children.add(selfOwner);
 
     // effectを初回実行する
-    run();
+    try {
+        run();
+    } catch (e: unknown) {
+        // 例外が発生した場合は登録済みの依存関係を解消してから処理を返す
+        dispose();
+        throw e;
+    }
+    // 無事にrunが実行できたらdisposeを返す
     return dispose;
 }
 
