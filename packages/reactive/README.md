@@ -60,7 +60,10 @@ Errors thrown by this library. `ReactiveAggregateError.errors` contains all erro
 - **Glitch-free**: in a diamond-shaped dependency graph, an effect runs once per update and never sees a mix of old and new values.
 - **Dynamic dependencies**: dependencies are re-collected on each run, so branches that are no longer read stop triggering updates.
 - **Ownership**: effects and computed values created inside an effect, and computed values created inside a computed, are disposed when the parent re-runs or is disposed.
-- **Errors**: if an effect throws during an update, the remaining effects still run, then all errors are thrown together as `ReactiveAggregateError`. A computed that throws rethrows the same error until its dependencies change.
+- **Errors**:
+  - If an effect throws on its first run, `createEffect` throws the error and the effect is disposed. Nothing is left subscribed.
+  - If an effect throws during a later update, the remaining effects still run, then all errors are thrown together as `ReactiveAggregateError`. The effect stays active.
+  - A computed that throws rethrows the same error until its dependencies change.
 
 ## Limitations
 
@@ -68,6 +71,12 @@ Errors thrown by this library. `ReactiveAggregateError.errors` contains all erro
 - Effects re-run even when a recomputed value is equal to the previous one.
 - `Signal.set` and `createEffect` cannot be called while a computed value is being calculated (`ReactiveError`).
 - Async computations (returning a `Promise`) are not supported.
+
+## Changes
+
+### 0.1.1
+
+- Fixed: an effect that threw on its first run stayed subscribed to its dependencies and could run again later. It is now disposed, and `createEffect` throws the error.
 
 ## License
 
