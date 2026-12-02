@@ -2,6 +2,7 @@ import type { Observer } from "./runtime.js";
 import { currentObserver, computedDepth } from "./runtime.js";
 import { ReactiveError } from "./exception.js";
 import { flush } from "./scheduler.js";
+import { batcDepth } from "./batch.js";
 
 
 
@@ -66,6 +67,9 @@ class Signal<T> {
         }
         // 自身に依存する全てをスケジュールに登録した後に実行する
         // #NOTE: batch実装の時はここでflushするかどうかの分岐がある
+        if(batcDepth.isBatching()) {
+            return;
+        }
         flush();
     }
 }
