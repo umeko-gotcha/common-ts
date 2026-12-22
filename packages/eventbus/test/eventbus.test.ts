@@ -26,6 +26,11 @@ describe("EventBus", () => {
 
     const greetMessage: Message<TopicMap, "greet"> = { topic: "greet", payload: { name: "tester" } };
 
+    const countMessage: Message<TopicMap, "count"> = {
+        topic: "count",
+        payload: { n: 0 },
+    }
+
     it("コンストラクタで関数を渡していなければデフォルトのエラー処理が実行される", () => {
 
         // 空の状態でEventBusを生成する
@@ -431,5 +436,102 @@ describe("EventBus", () => {
         expect(onError).toHaveBeenCalledOnce();
         // 他の whenAll は動く
         expect(mock).toHaveBeenCalledOnce();
+    });
+
+    it("複数listenerがある状態で一方を解除してももう一方は問題なく呼ばれる", () => {
+
+        const values: string[] = [];
+        const eventbus = new EventBus<TopicMap>();
+        const firstDispose = eventbus.subscribe("count", () => {
+            values.push("a");
+        });
+        eventbus.subscribe("count", () => {
+            values.push("b");
+        });
+
+        // イベントが発行されることを確認してから
+        // 片方だけ解除しもう片方が動くことを確認する
+        eventbus.publish(countMessage);
+        expect(values).toEqual(["a", "b"]);
+        firstDispose();
+        eventbus.publish(countMessage);
+        expect(values).toEqual(["a", "b", "b"]);
+    });
+
+    it("listenerを解除した後に再度subscribeしても問題なく呼ばれる", () => {
+
+        const eventbus = new EventBus<TopicMap>();
+        const mock = vi.fn();
+        const firstDispose = eventbus.subscribe("count", mock);
+
+        // 一回は正しく動くことを確認する
+        eventbus.publish(countMessage);
+        expect(mock).toHaveBeenCalledOnce();
+        mock.mockClear();
+
+        // 解除後に再度実行されないことと再登録することで動くことを確認
+        firstDispose();
+        eventbus.publish(countMessage);
+        expect(mock).not.toHaveBeenCalled();
+        eventbus.subscribe("count", mock);
+        eventbus.publish(countMessage);
+        expect(mock).toHaveBeenCalledOnce();
+    });
+
+    it("新たに登録した後に既存のlistenerを解除しても問題なく呼ばれる", () => {
+        
+        const eventbus = new EventBus<TopicMap>();
+        const firstMock = vi.fn();
+        const firstDispose = eventbus.subscribe("count", firstMock);
+
+        // 一回は正しく動くことを確認する
+        eventbus.publish(countMessage);
+        expect(firstMock).toHaveBeenCalledOnce();
+        firstMock.mockClear();
+
+        // 新たに登録した後既存のlistenerを解除する
+        const secondMock = vi.fn();
+        eventbus.subscribe("count", secondMock);
+        firstDispose();
+
+        // イベントの発行をしてそれぞれのmockを確認する
+        eventbus.publish(countMessage);
+        expect(firstMock).not.toHaveBeenCalled();
+        expect(secondMock).toHaveBeenCalledOnce();
+    });
+
+    it("publishの中でlistenerを解除しても、そのpublishの中では問題なく動き、次のpublishでは反応しない", () => {
+
+        const eventbus = new EventBus<TopicMap>();
+        // dispose用の変数を先に定義する
+        let unsubscribe = () => {};
+        eventbus.subscribe("count", () => { unsubscribe(); });
+        const mock = vi.fn();
+        unsubscribe = eventbus.subscribe("count", mock);
+
+        eventbus.publish(countMessage);
+        expect(mock).toHaveBeenCalledOnce();
+        mock.mockClear();
+        eventbus.publish(countMessage);
+        expect(mock).not.toHaveBeenCalled();
+    });
+
+    it("解除済みのunsubscribeをもう一度呼んでも、後から購読したlistenerは解除されない", () => {
+        
+        const eventbus = new EventBus<TopicMap>();
+        const firstDispose = eventbus.subscribe("count", vi.fn());
+
+        // 全部解除して、トピックのSetがMapから消える状態にする
+        firstDispose();
+
+        // もう一度購読する（新しいSetが作られる）
+        const secondMock = vi.fn();
+        eventbus.subscribe("count", secondMock);
+
+        // 古いunsubscribeをもう一度呼ぶ
+        firstDispose();
+
+        eventbus.publish(countMessage);
+        expect(secondMock).toHaveBeenCalledOnce();
     });
 });

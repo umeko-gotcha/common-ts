@@ -73,8 +73,16 @@ class EventBus<M extends object> {
         const listeners = this.#listenerMap.get(topic) ?? new Set();
         listeners.add(listener);
         this.#listenerMap.set(topic, listeners);
-        // 動的にTopicが増える設計の場合はset自体も削除する必要あり
-        return () => listeners.delete(listener);
+        return () => {
+            listeners.delete(listener);
+            // 今Mapに入っているのが自分のSetで、空になったときだけ消す
+            // #NOTE: 数が0かどうかだけだと新たに作成されたSetもtopicで削除されてしまう
+            // A dispose → B subscribe → A dispose（ここでtopicに紐づくSetの削除）
+            // 数を見る対象はクロージャによる変数だがtopicで取得するSetは新規なことが原因
+            if (listeners.size === 0 && this.#listenerMap.get(topic) === listeners) {
+                this.#listenerMap.delete(topic);
+            }
+        }
     }
 
     /**
